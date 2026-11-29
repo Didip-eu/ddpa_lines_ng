@@ -19,7 +19,8 @@ import numpy as np
 from segtformats import segtformats as sgf
 
 # local
-from . import polygon_utils
+sys.path.append(Path(__file__).parents[1])
+from libs import polygon_utils
 
 """
 Any routine that involves joint manipulation of images and segmentation metadata.
@@ -740,7 +741,6 @@ def promote_regions_from_segdict( segdict: dict, image_folder_path: Path, valida
     return region_list
 
 
-
 def promote_regions_from_json_file( filename: Path, validate=False ):
     """
     From a segmentation file, promote regions as new stand-alone images
@@ -765,4 +765,75 @@ def promote_regions_from_json_file( filename: Path, validate=False ):
             print("Could not find image {image_file}. Abort.")
             return []
         return promote_regions_from_segdict( segdict, parent_path, validate=validate )
+
+
+def dilate_polygons( segmentation_dict: dict, patience=100, centerline_offset_ratio=0.0 ) -> dict:
+    """Dilate the line strips from their baseline skeleton, while checking for overlaps.
+    By default, the dilation constructs strips of ever increasing thickness, while keeping 
+    the baseline fixed; if the input dictionary does not contain a 'baseline' attribute or
+    the centerline_offset_ratio parameter is set, the 'centerline' is used instead.
+    
+    Args:
+        segmentation_dict (dict): segmentation dictionary, where each line stores the
+            the centerline and/or the baseline and, for better outcomes, the x-height.
+        patience (int): the dilation loops stops after <patience> iterations produced
+            no change to the line intersections; this parameter also works as a safeguard 
+            for aberrant cases (just a couple of lines in the file, far apart from each other):
+            since the dilation does not result in any topological change, the lines are returned
+            in their original shape.
+        offset_ratio (float): offset of the polygon axes with respect to their centerlines,
+            as a ratio of the line's x-height (not used if baselines are the reference).
+
+    Returns:
+        dict: segmentation label with original x-heights and updated polygons.
+    """
+    # get line references
+    if 'regions' not in segmentation_dict or len(segmentation_dict['regions']) == 0:
+        return segmentation_dict
+    segmentation_dict = copy.deepcopy( segmentation_dict )
+
+    lines = list([ l for r in segmentation_dict['regions'] if 'lines' in r for l in r['lines'] ])
+    if not lines:
+        return segmentation_dict
+
+    line_attribute = 'baseline'
+    if False in [ 'baseline' in l for l in lines ] or centerline_offset_ratio > 0:
+        if False in [ 'centerline' in l for l in lines ]:
+            print("Every line dictionary must contain either a 'baseline' or 'centerline' attribute!. Abort.")
+            return {}
+        line_attribute = 'centerline'
+
+    sorted_lines = sorted(lines, key=lambda l: np.array(l[line_attribute])[:,1].mean() )
+    line_heights = list([ l['x-height'] for l in sorted_lines ])
+
+    dilated_strips, _ = polygon_utils.dilate_line_strips(  list([ np.array(sl[line_attribute]) for sl in sorted_lines ]), line_heights, line_attribute )
+    for k in range(len(sorted_lines)):
+        sorted_lines[k]['coords'] = dilated_strips[k].tolist()
+
+    return segmentation_dict
+
+
+# TESTS ##################
+
+def test_polygon_dilation_one_line():
+
+    segdict_orig = { "metadata": { "created": "2026-11-27T19:09:48", "creator": "ch-lat:fsdb.py", "comments": "" }, "image_filename": "6f3b58e3ef082777e98581384fd1be28.img.jpg", "image_width": 2500, "image_height": 1437, "regions": [ { "id": "r0", "coords": [ [ 159, 190 ], [ 2334, 190 ], [ 2334, 826 ], [ 159, 826 ] ], "lines" : [ { "id": "r0l9", "centerline": [ [ 201, 430 ], [ 369, 430 ], [ 425, 430 ], [ 555, 428 ], [ 661, 430 ], [ 809, 425 ], [ 1110, 430 ], [ 1298, 431 ], [ 1362, 436 ], [ 1427, 436 ], [ 1500, 436 ], [ 1616, 436 ], [ 1798, 438 ], [ 2006, 444 ], [ 2088, 444 ], [ 2186, 448 ], [ 2291, 455 ] ], "baseline": [ [ 201, 436 ], [ 369, 436 ], [ 425, 436 ], [ 555, 434 ], [ 661, 436 ], [ 809, 431 ], [ 1110, 436 ], [ 1298, 437 ], [ 1362, 442 ], [ 1427, 442 ], [ 1500, 442 ], [ 1616, 442 ], [ 1798, 444 ], [ 2006, 450 ], [ 2088, 450 ], [ 2186, 455 ], [ 2291, 461 ] ], "coords": [ [ 2291, 461 ], [ 2185, 455 ], [ 2088, 450 ], [ 2006, 450 ], [ 1798, 444 ], [ 1616, 442 ], [ 1500, 442 ], [ 1427, 442 ], [ 1362, 442 ], [ 1298, 437 ], [ 1110, 436 ], [ 809, 431 ], [ 661, 436 ], [ 555, 434 ], [ 426, 436 ], [ 425, 436 ], [ 369, 436 ], [ 201, 436 ], [ 201, 430 ], [ 201, 424 ], [ 369, 424 ], [ 425, 423 ], [ 555, 422 ], [ 661, 424 ], [ 809, 419 ], [ 1110, 424 ], [ 1298, 425 ], [ 1362, 430 ], [ 1427, 430 ], [ 1500, 430 ], [ 1616, 430 ], [ 1798, 432 ], [ 2006, 438 ], [ 2007, 438 ], [ 2088, 438 ], [ 2186, 442 ], [ 2291, 449 ], [ 2291, 455 ] ], "x-height": 13 } ] } ], "type": "centerlines", "text_direction": "horizontal-lr" }
+
+    segdict=dilate_polygons( segdict_orig, patience=50 )
+
+    assert len(segdict) > 0
+    lines = [ l for r in segdict['regions'] if 'lines' in r  for l in r['lines']] 
+    assert len(lines) == 1
+    assert lines[0]['x-height']==13
+
+def test_polygon_dilation_two_lines():
+    segdict_orig = { "metadata": { "created": "2026-11-27T19:09:48", "creator": "ch-lat:fsdb.py", "comments": "" }, "image_filename": "6f3b58e3ef082777e98581384fd1be28.img.jpg", "image_width": 2500, "image_height": 1437, "regions": [ { "id": "r0", "coords": [ [ 159, 190 ], [ 2334, 190 ], [ 2334, 826 ], [ 159, 826 ] ], "lines" : [ { "id": "r0l9", "centerline": [ [ 201, 430 ], [ 369, 430 ], [ 425, 430 ], [ 555, 428 ], [ 661, 430 ], [ 809, 425 ], [ 1110, 430 ], [ 1298, 431 ], [ 1362, 436 ], [ 1427, 436 ], [ 1500, 436 ], [ 1616, 436 ], [ 1798, 438 ], [ 2006, 444 ], [ 2088, 444 ], [ 2186, 448 ], [ 2291, 455 ] ], "baseline": [ [ 201, 436 ], [ 369, 436 ], [ 425, 436 ], [ 555, 434 ], [ 661, 436 ], [ 809, 431 ], [ 1110, 436 ], [ 1298, 437 ], [ 1362, 442 ], [ 1427, 442 ], [ 1500, 442 ], [ 1616, 442 ], [ 1798, 444 ], [ 2006, 450 ], [ 2088, 450 ], [ 2186, 455 ], [ 2291, 461 ] ], "coords": [ [ 2291, 461 ], [ 2185, 455 ], [ 2088, 450 ], [ 2006, 450 ], [ 1798, 444 ], [ 1616, 442 ], [ 1500, 442 ], [ 1427, 442 ], [ 1362, 442 ], [ 1298, 437 ], [ 1110, 436 ], [ 809, 431 ], [ 661, 436 ], [ 555, 434 ], [ 426, 436 ], [ 425, 436 ], [ 369, 436 ], [ 201, 436 ], [ 201, 430 ], [ 201, 424 ], [ 369, 424 ], [ 425, 423 ], [ 555, 422 ], [ 661, 424 ], [ 809, 419 ], [ 1110, 424 ], [ 1298, 425 ], [ 1362, 430 ], [ 1427, 430 ], [ 1500, 430 ], [ 1616, 430 ], [ 1798, 432 ], [ 2006, 438 ], [ 2007, 438 ], [ 2088, 438 ], [ 2186, 442 ], [ 2291, 449 ], [ 2291, 455 ] ], "x-height": 13 }, { "id": "r0l24", "centerline": [ [ 191, 802 ], [ 317, 803 ], [ 400, 801 ], [ 482, 797 ], [ 536, 798 ] ], "baseline": [ [ 191, 808 ], [ 317, 809 ], [ 400, 807 ], [ 482, 803 ], [ 536, 804 ] ], "coords": [ [ 536, 804 ], [ 482, 803 ], [ 400, 807 ], [ 317, 809 ], [ 191, 808 ], [ 191, 802 ], [ 191, 796 ], [ 317, 797 ], [ 400, 795 ], [ 482, 791 ], [ 536, 792 ], [ 536, 798 ] ], "x-height": 13 } ] } ], "type": "centerlines", "text_direction": "horizontal-lr" }
+
+    segdict=dilate_polygons( segdict_orig, patience=50 )
+
+    assert len(segdict) > 0
+    lines = [ l for r in segdict['regions'] if 'lines' in r  for l in r['lines']]
+    assert len(lines) == 2
+    assert lines[0]['x-height']==13
+    assert lines[1]['x-height']==13
 
