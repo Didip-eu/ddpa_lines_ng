@@ -323,7 +323,7 @@ def line_polygons_from_segmentation_dict( segmentation_dict: dict, factor=1.0 ) 
     for line in flat_dict['lines']:
         # look for innermost containing region
         ltrb = tuple(np.array( id_to_reg[line['parents'][0]]['coords'])[[0,2]].flatten())
-        line_polygons.append( polygon_utils.strip_from_baseline( line['baseline'], line['x-height'], factor, ltrb=ltrb ) if 'x-height' in line else line['coords'] )
+        line_polygons.append( polygon_utils.polygon_from_baseline( line['baseline'], line['x-height'], factor, ltrb=ltrb ) if 'x-height' in line else line['coords'] )
     return line_polygons
  
 
