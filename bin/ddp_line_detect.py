@@ -211,8 +211,12 @@ if __name__ == "__main__":
 
     live_model = sgm.SegModel.load( args.model_path ) 
 
-    if args.raw_polygons and args.line_height_factor != 1.0:
-        logger.warning("'-raw_polygons' option set: ignoring the line height factor ({}).".format( args.line_height_factor))
+    if args.line_height_factor != 1.0:
+        if args.raw_polygons:
+            logger.warning("'--raw_polygons' option set: ignoring the line height factor ({}).".format( args.line_height_factor))
+        if args.dilate_polygons:
+            logger.warning("'--dilate_polygons' option set: ignoring the line height factor ({}).".format( args.line_height_factor))
+            
 
     # Store aggregate computation time for every batch of <args.timer> images 
     timer_means = []
@@ -287,8 +291,11 @@ if __name__ == "__main__":
                             binary_mask = lgm.binary_mask_from_fixed_patches( crop_whc, patch_size=patch_size, model=live_model, mask_threshold=thresholds['mask_threshold'], box_threshold=thresholds['box_threshold'], device='cpu')
                         binary_masks.append( binary_mask )
                     try:
+                        if arg.dilate_polygons:
+                            logger.debug("'--dilate_polygons' option: scaling factor for line reset to 1.0.")
+                            line_height_factor = 1.0
                         # Post-processing: pixel maps → lines & polygons
-                        segmentation_records = [ lgm.get_morphology( msk, raw_polygons=args.raw_polygons, height_factor=args.line_height_factor ) for msk in binary_masks ]
+                        segmentation_records = [ lgm.get_morphology( msk, raw_polygons=args.raw_polygons, height_factor=line_height_factor ) for msk in binary_masks ]
                         keep = [ i for i in range(len(segmentation_records)) if segmentation_records[i] is not None ]
                         if len(keep) != len(segmentation_records):
                             logger.warning("No valid segmentation record for regions {}.".format( set(range(len(segmentation_records)))-set(keep)))
@@ -296,9 +303,9 @@ if __name__ == "__main__":
                             continue
                         boxes = [ b for i,b in enumerate(boxes) if i in keep ]
                         segmentation_records = [ sr for i,sr in enumerate(segmentation_records) if i in keep ]
-                        segdict = build_segdict_composite( img_metadata, boxes, segmentation_records, args.line_attributes, line_height_factor=args.line_height_factor ) 
+                        segdict = build_segdict_composite( img_metadata, boxes, segmentation_records, args.line_attributes, line_height_factor=line_height_factor ) 
                         if args.dilate_polygons:
-                            segdict = pu.dilate_line_strips( segdict, offset_ratio=.2 )
+                            segdict = seglib.dilate_polygons( segdict, patience=50)
                     except (TypeError, ValueError) as e:
                         logger.warning("{}\tFailed to polygonize line masks ({}): abort segmentation.".format( img_path, e ))
                         continue

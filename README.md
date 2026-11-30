@@ -17,18 +17,19 @@ export FSDB_ROOT=/tmp/data/fsdb_subset; export PYTHONPATH=.; echo $FSDB_ROOT/*/*
 
 Remarks:
 
-+ The `-model_path` parameter should point at the weight file.
-+ The command above yields a JSON file; the default output is a JSON dictionary on the _standard output_ (or, explicitly: `-output_format stdout`).
-+ The `-line_height_factor` parameter determines how much of the line should be serialized, with respect to the detected 'x-height' for the line component. Eg. With the factor above (1.3), if the detected core line is 10-pixel high, the resulting polygon is a strip that is 13-pixel thick. Default: 1.0 ($\approx$ core line only).
-+ By default, the JSON serialization includes non-standard line attributes, such as the line x-height (in pixels) and the centerline points: they are not part of the PageXML specs and are omitted from the corresponding output format (see `-output_format xml` format option).
-+ To run on the GPU, pass the `-device gpu` option.
++ The `--model_path` parameter should point at the weight file.
++ The command above yields a JSON file; the default output is a JSON dictionary on the _standard output_ (or, explicitly: `--output_format stdout`).
++ The `--line_height_factor` parameter determines how much of the line should be serialized, with respect to the detected 'x-height' for the line component. Eg. With the factor above (1.3), if the detected core line is 10-pixel high, the resulting polygon is a strip that is 13-pixel thick. Default: 1.0 ($\approx$ core line only).
++ [**NEW**] The `--dilate_polygons` Boolean option overrides the `--line_height_factor` parameter and increases each polygon's thickness as much as possible without creating overlaps with its neighbours.
++ By default, the JSON serialization includes non-standard line attributes, such as the line x-height (in pixels) and the centerline points: they are not part of the PageXML specs and are omitted from the corresponding output format (see `--output_format xml` format option).
++ To run on the GPU, pass the `--device gpu` option.
 
 ## 2. Visualize
 
 + `ddp_lineseg_viewer.py` - reading an existing segmentation file:
 
   ```sh
-  PYTHONPATH=. python3 ./bin/ddp_lineseg_viewer.py -img_paths data/examples/0042453de0344b72519e093c7b20d593.img.jpg -segfile_suffix .lines.pred.json
+  PYTHONPATH=. python3 ./bin/ddp_lineseg_viewer.py --img_paths data/examples/0042453de0344b72519e093c7b20d593.img.jpg --segfile_suffix .lines.pred.json
   ```
 
   ![](data/examples/0042453de0344b72519e093c7b20d593.png)
@@ -36,7 +37,7 @@ Remarks:
 + `ddp_lineseg_viewer.py` - for debugging or monitoring purpose, on-the-fly prediction and viewing, using the entire image (no layout analysis):
 
   ```sh
-  PYTHONPATH=. ./bin/ddp_lineseg_viewer.py -model_path best.mlmodel -rescale 1 -img_paths data/examples/0042453de0344b72519e093c7b20d593.Wr_OldText.1.img.jpg
+  PYTHONPATH=. ./bin/ddp_lineseg_viewer.py --model_path best.mlmodel --rescale 1 --img_paths data/examples/0042453de0344b72519e093c7b20d593.Wr_OldText.1.img.jpg
   ```
 
   ![](data/examples/0042453de0344b72519e093c7b20d593.Wr_OldText_1.png)
@@ -77,7 +78,7 @@ Format-handling utilities for conversion between ALTO, PAGE, and JSON are now pr
 Some scripts are essentially for internal use and auxiliary tasks (data transformations, dataset caching etc.):
 
 <!--+ `line_detect_dev.py`: an inference script, with both legacy and experimental features, for development purpose (do _not_ use in production).-->
-+ `line_detect_test.py`: an inference script for evaluation purpose, when running experiments--it runs on arbitrary single image-as-a-region paths (i.e.: neither FSDB nor a layout file required).
++ `line_detect_test.py`: an inference script for evaluation purpose, when running experiments--it can run on arbitrary, single image-as-a-region paths (i.e.: neither FSDB nor a layout file required).
 + `json_to_json.py`: JSON → JSON conversion: polygon scaling and other additions.
 + `generate_cached_datasets.py`: from an img+label dataset, generate augmented patches and serialize them as Torch tensors.
 + `binarize_images.py`: easy binarization of images into Numpy binary masks.
@@ -96,8 +97,6 @@ Of particular interest when **aggregating heterogeneous datasets**:
   # 3. Merge detected lines with their 3rd-party HTR counterpart (as obtained from step 1)
   ./bin/align_seg_htr.py --segfile_paths *.lines.pred.json --htr_suffix .htr.xml --output_suffix .lines.gt.json 
   ```
-
-
 
 
 
