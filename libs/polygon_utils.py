@@ -101,7 +101,13 @@ def bisection_rotation_matrix(left, right):
     return rotation_matrix
 
 
-def dilate_line_strips( centerlines_n2xy: list[np.ndarray], line_heights: list[int], line_attribute:str='baseline', step=1, window=4, patience=100, centerline_offset_ratio=0.0 ) -> list[np.ndarray]:
+def dilate_line_strips( centerlines_n2xy: list[np.ndarray], 
+                        line_heights: list[int], 
+                        line_attribute:str='baseline', 
+                        step=1, 
+                        window=4, 
+                        patience=100, 
+                        centerline_offset_ratio=0.0 ) -> list[np.ndarray]:
     """Dilate the line strips from their baseline skeleton, while checking for overlaps.
     By default, the dilation constructs strips of ever increasing thickness, while 
     keeping the baseline (or centerline) fixed.
@@ -109,7 +115,7 @@ def dilate_line_strips( centerlines_n2xy: list[np.ndarray], line_heights: list[i
     Args:
         centerline_n2xy (np.ndarray): a (N,2) sequence of (x,y) points.
         line_attribute (str): reference line axis ('baseline' or 'centerline').
-        step (int): increment step for dilation.
+        step (int): height increment step for dilation.
         window (int): window size to be used for checking intersecting lines.
         patience (int): the dilation loops stops after <patience> iterations produced
             no change to the line intersections; this parameter also works as a safeguard 
@@ -121,8 +127,8 @@ def dilate_line_strips( centerlines_n2xy: list[np.ndarray], line_heights: list[i
         check (bool): last check for intersecting lines before returning.
 
     Returns:
-        tuple(list[np.ndarray], list[int]]): a pairs of lists: contours, as arrays of (x,y) points,
-            and final x-height values for the corresponding lines.
+        tuple(list[np.ndarray], list[int]]): a pairs of lists, with the contours, 
+            as arrays of (x,y) points, and the final height values for the corresponding lines.
     """
     def offset( cl: np.ndarray, height, ratio ):
         out_cl = np.copy( cl )
@@ -136,6 +142,7 @@ def dilate_line_strips( centerlines_n2xy: list[np.ndarray], line_heights: list[i
     current_line_status = line_status[:]
     no_change_count = 0
 
+    # check intersection of every polygon with its <window> nearest neighbors
     comparison_matrix = []
     sz = len(centerlines_n2xy)
     for i in range(sz):
@@ -170,11 +177,16 @@ def dilate_line_strips( centerlines_n2xy: list[np.ndarray], line_heights: list[i
 
     return final_strips, final_heights
 
+
+
 # TESTS ##################
 
 def test_polygon_dilation_one_line():
     line_array = [ 
-            np.array([[201,436],[369,436],[425,436],[555,434],[661,436],[809,431],[1110,436],[1298,437],[1362,442],[1427,442],[1500,442],[1616,442],[1798,444],[2006,450],[2088,450],[2186,455],[2291,461]]) 
+            np.array([[201,436],[369,436],[425,436],[555,434],[661,436],
+                      [809,431],[1110,436],[1298,437],[1362,442],[1427,442],
+                      [1500,442],[1616,442],[1798,444],[2006,450],[2088,450],
+                      [2186,455],[2291,461]]) 
     ]
 
     contours, heights =dilate_line_strips( line_array, [13], patience=50 )
@@ -184,7 +196,10 @@ def test_polygon_dilation_one_line():
 
 def test_polygon_dilation_two_lines():
     line_array = [
-            np.array([[201,436],[369,436],[425,436],[555,434],[661,436],[809,431],[1110,436],[1298,437],[1362,442],[1427,442],[1500,442],[1616,442],[1798,444],[2006,450],[2088,450],[2186,455],[2291,461]]),
+            np.array([[201,436],[369,436],[425,436],[555,434],[661,436],
+                      [809,431],[1110,436],[1298,437],[1362,442],[1427,442],
+                      [1500,442],[1616,442],[1798,444],[2006,450],[2088,450],
+                      [2186,455],[2291,461]]),
             np.array([[191,808],[317,809],[400,807],[482,803],[536,804]])
     ]
 
