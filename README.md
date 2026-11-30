@@ -12,7 +12,7 @@ Line segmentation scripts.
 
 
 ```sh
-export FSDB_ROOT=/tmp/data/fsdb_subset; export PYTHONPATH=.; echo $FSDB_ROOT/*/*/*/*.img.*p*g | xargs python3 ./bin/ddp_line_detect.py -model_path ./best.mlmodel -line_height_factor 1.3 -output_format json -img_paths
+export FSDB_ROOT=/tmp/data/fsdb_subset; export PYTHONPATH=.; echo $FSDB_ROOT/*/*/*/*.img.*p*g | xargs python3 ./bin/ddp_line_detect.py --model_path ./best.mlmodel --line_height_factor 1.3 --output_format json --img_paths
 ```
 
 Remarks:
