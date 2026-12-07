@@ -42,6 +42,7 @@ p = {
     'file_paths': FargvPositional(default=[], description="Input file (JSON)."),
     'out': FargvChoice(['','auto'], description="Set to 'auto' for output to filename <input stem>.<output_suffix>; leave empty for standard output."),
     'line_height_factor': (1.0, "Factor to be applied to the original line strip height."),
+    'dilate_polygons': (False, "If True, increase line polygons thickness to the maximum value that does not cause overlaps."),
     'input_suffix': ('.lines.pred.json', "Input file suffix."),
     'output_suffix': '.json',
     'overwrite_existing': (False, "Overwrite an existing output file."),
@@ -107,10 +108,13 @@ if __name__ == '__main__':
                         del line[key]
 
             # expand polygons
-            if args.line_height_factor != 1.0:
+            if not args.dilate_polygons and args.line_height_factor != 1.0:
                 line_polygons = seglib.line_polygons_from_segmentation_dict( segdict, factor=args.line_height_factor )
                 for polyg, line in zip( line_polygons, line_dicts ):
                     line['coords']=polyg
+            else:
+                args.line_height_factor=1.0
+
             # remove transcriptions
             if args.drop_transcription:
                 for line in line_dicts:
@@ -127,6 +131,9 @@ if __name__ == '__main__':
             if args.comment:
                 segdict['metadata']['comments']=args.comment
             segdict['regions']=regions
+
+            if args.dilate_polygons:
+                segdict = seglib.dilate_polygons( segdict, patience=50)
 
             segdict_str = json.dumps( segdict, indent=2 )
             if not args.out:
