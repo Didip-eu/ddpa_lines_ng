@@ -145,7 +145,7 @@ if __name__ == '__main__':
                 if not re.search( r'{}$'.format(args.input_suffix), json_path.name):
                     logger.warning(f"Input file path '{json_path.name}' does not match input suffix '{args.input_suffix}': output aborted.")
                     continue
-                out_path = re.sub(r'{}$'.format( args.input_suffix ), args.output_suffix, json_path )
+                out_path = re.sub(r'{}$'.format( args.input_suffix ), args.output_suffix, str(json_path) )
             logger.debug(f"Output file = {out_path}")
 
             if not args.overwrite_existing and Path(out_path).exists():
