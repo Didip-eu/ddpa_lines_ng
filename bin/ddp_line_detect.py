@@ -130,7 +130,7 @@ def build_segdict_composite( img_metadata, boxes, segmentation_records, line_att
         offset = np.array([box[1],box[0]])
         centroid_ys = [] 
         for att_dict in atts:
-            label, polygon_coords, centroid,line_height, centerline, baseline = [ att_dict[k] for k in ('label','polygon_coords','centroid','line_height', 'centerline', 'baseline')]
+            label, polygon_coords, centroid, line_height, centerline, baseline = [ att_dict[k] for k in ('label','polygon_coords','centroid','line_height', 'centerline', 'baseline')]
             # adding box offsets
             polygon_coords += offset.astype(polygon_coords.dtype)
             centroid_ys.append( centroid[0].item() )
@@ -291,7 +291,8 @@ if __name__ == "__main__":
                             binary_mask = lgm.binary_mask_from_fixed_patches( crop_whc, patch_size=patch_size, model=live_model, mask_threshold=thresholds['mask_threshold'], box_threshold=thresholds['box_threshold'], device='cpu')
                         binary_masks.append( binary_mask )
                     try:
-                        if arg.dilate_polygons:
+                        line_height_factor = args.line_height_factor
+                        if args.dilate_polygons:
                             logger.debug("'--dilate_polygons' option: scaling factor for line reset to 1.0.")
                             line_height_factor = 1.0
                         # Post-processing: pixel maps → lines & polygons
