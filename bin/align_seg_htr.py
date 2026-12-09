@@ -151,7 +151,7 @@ if __name__ == "__main__":
             logger.warning(f"Could not parse a valid segmentation dictionary from {reference_file_path}: abort.")
             continue
 
-        # 1. Match regions
+        # 1. Match regions (obsolete)
         pred_reg_to_ref_reg = []
         for r1 in prediction_dict['regions']:
             for r2 in reference_dict['regions']:
@@ -170,11 +170,16 @@ if __name__ == "__main__":
             domain=prediction_dict['regions'][pred_reg_idx]['coords'][0][0], prediction_dict['regions'][pred_reg_idx]['coords'][2][0]
             window=prediction_dict['regions'][pred_reg_idx]['coords'][0][1], prediction_dict['regions'][pred_reg_idx]['coords'][2][1]
 
+            # examine all lines in all regions
             predicted_lines = prediction_dict['regions'][pred_reg_idx]['lines'] 
-            reference_lines = pred_reg_to_ref_reg[pred_reg_idx]['lines']
+            #reference_lines = pred_reg_to_ref_reg[pred_reg_idx]['lines']
+            reference_lines = [ l for r in reference_dict['regions'] if 'lines' in r for l in r['lines']  ]
 
-            if not predicted_lines or not reference_lines:
-                logger.info("Either the reference or the prediction has no line for this region: skipping.")
+            if not predicted_lines:
+                logger.info("The prediction has no line for this region.")
+                continue
+            if not reference_lines:
+                logger.info("The reference file contains no line.")
                 continue
 
             predicted_polynomials = polynoms_from_lines( predicted_lines, domain, window )
