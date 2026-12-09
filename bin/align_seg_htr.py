@@ -55,7 +55,6 @@ logging.getLogger('PIL').setLevel(logging.INFO)
 p = {
         "segfile_paths": FargvPositional(default=[], description="A list of JSON line segmentation files (e.g <prefix>.lines.pred.json)."),
         "segfile_suffix": ('.lines.pred.json', "Segmentation file default suffix (unused if HTR file names are supplied through the --htrfile_paths option)."),
-        "htrfile_paths": FargvPositional(default=[], description="A list of Page line segmentation files."),
         "htr_suffix": ('.xml', "Default suffix for the reference/HTR file; format (ALTO, PAGE, or JSON) is detected automatically"),
         "out": FargvChoice(['','auto'], description="Set to 'auto' for output to filename <input stem>.<output_suffix>; leave empty for standard output."),
         "output_format": FargvChoice(['json','page'], description="Output format: JSON or PageXML"),
@@ -65,6 +64,7 @@ p = {
         "iou_tolerance": (.15, "Tolerance for IoU of length of matching baselines."),
         'visual_check': (False, "Plot baseline estimate for visual checking."),
         "keep_all_predictions": (False, "Keep predicted lines with no reference match."),
+        "ignore_no_line_output": (False, "Do not generate an output if no line match has been found.")
     }
 
 args_orig = sys.argv.copy() # keep for logging
@@ -117,9 +117,8 @@ if __name__ == "__main__":
 
     format_to_suffix = { sgf.SegFormat.PAGE: '.xml', sgf.SegFormat.ALTO: '.xml', sgf.SegFormat.JSON: '.json' }
 
-    if len(args.segfile_paths) > len(args.htrfile_paths):
-        logger.warning(f"Passed {len(args.segfile_paths)} segmentation files, but only {len(args.htrfile_paths)} HTR files found: missing files will be inferred from configured HTR suffix ({args.htr_suffix})")
-
+    htrfile_paths = list([ str(sf).replace(args.segfile_suffix, args.htr_suffix) for sf in args.segfile_paths ])
+    
     for segfile_path in args.segfile_paths:
         segfile_path = Path( segfile_path )
         
@@ -139,7 +138,7 @@ if __name__ == "__main__":
         prediction_dict = json.load(open( segfile_path ))
 
         # checking the queue first
-        reference_file_path = Path( args.htrfile_paths.pop(0) ) if args.htrfile_paths else Path( str(segfile_path).replace( args.segfile_suffix, args.htr_suffix))
+        reference_file_path = Path(htrfile_paths.pop(0))
         if not reference_file_path.exists():
             logger.warning(f"Could not find corresponding HTR file {reference/HTR_file_path}: abort.")
             continue
@@ -163,6 +162,8 @@ if __name__ == "__main__":
                     break
 
         # 2. For each region: match lines
+        
+        total_matches = 0
 
         for pred_reg_idx, ref_reg in enumerate(pred_reg_to_ref_reg):
             logger.debug(f"Processing region {pred_reg_idx}")
@@ -224,18 +225,23 @@ if __name__ == "__main__":
             # - a predicted line has no counterpart in the original
             predicted_orphans = set( range(len( predicted_lines))) - set( match_hash.keys() )
             if predicted_orphans:
-                logger.warning(f"Predicted lines {predicted_orphans} have no match!")
+                logger.debug(f"Predicted lines {predicted_orphans} have no match!")
             # - a reference line has no counterpart in the prediction
             reference_orphans = set( range( len( reference_lines ))) - assigned_reference_lines
             if reference_orphans:
-                logger.warning(f"Reference lines {reference_orphans} have no match!")
+                logger.debug(f"Reference lines {reference_orphans} have no match!")
             
             for m in match_hash.values():
+                total_matches += 1
                 pred_lidx, ref_lidx, length_p , length_r, _, text= m
                 #logger.debug("{} {} {} {} {}".format(pred_lidx, ref_lidx, text[:100], length_p, length_r))
                 predicted_lines[pred_lidx]['text']=ref_reg['lines'][ref_lidx]['text']
             if not args.keep_all_predictions:
                 prediction_dict['regions'][pred_reg_idx]['lines']=[ l for i,l in enumerate(predicted_lines) if i in match_hash.keys() ]
+
+        if not total_matches and args.ignore_no_line_output:
+            logger.info(f"No line match: no output for pair ({segfile_path}, {reference_file_path})")
+            continue
 
         cli_args = ' '.join(args_orig[1:])
         abbr_args = re.sub( r'--segfile_paths( +[^\- ][^ ]+)+ +-', f'--segfile_paths {segfile_path} -', cli_args)
@@ -243,7 +249,7 @@ if __name__ == "__main__":
 
         if output_format == sgf.SegFormat.JSON:
             if not output_file_path:
-                print(json.dumps( prediction_dict ))
+                print(json.dumps( prediction_dict, indent=2 ))
             else:
                 with open( output_file_path, 'w') as of:
                     of.write( json.dumps( prediction_dict, indent=2 ))
