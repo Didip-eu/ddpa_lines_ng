@@ -85,7 +85,7 @@ Some scripts are essentially for internal use and auxiliary tasks (data transfor
 
 Of particular interest when **aggregating heterogeneous datasets**: 
 
-+ `align_seg_htr.py`: alignment of third-party HTR GT data with lines detected on the same image by this segmenter. A typical workflow for combining our tool's output with an existing HTR corpus:
++ `ddp_align_seg_htr.py`: alignment of third-party HTR GT data with lines detected on the same image by this segmenter. A typical workflow for combining our tool's output with an existing HTR corpus:
 
   ```bash
   pip install segtformats
@@ -95,7 +95,7 @@ Of particular interest when **aggregating heterogeneous datasets**:
   # 2. Detect lines, using layout information obtained in step 1
   ./bin/ddp_line_detect.py --img_paths *.jpg --img_suffix .jpg --layout_suffix .htr.xml 
   # 3. Merge detected lines with their 3rd-party HTR counterpart (as obtained from step 1)
-  ./bin/align_seg_htr.py --segfile_paths *.lines.pred.json --htr_suffix .htr.xml --output_suffix .lines.gt.json 
+  ./bin/ddp_align_seg_htr.py --segfile_paths *.lines.pred.json --htr_suffix .htr.xml --out auto --output_suffix .lines.gt.json 
   ```
 
 

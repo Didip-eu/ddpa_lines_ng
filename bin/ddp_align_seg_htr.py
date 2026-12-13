@@ -6,21 +6,30 @@ compute an alignment of predicted lines with the corresponding HTR strings.
 Example:
 
 ```
+# Default parameters: fit the predicted segmentation U-17_0728_r.lines.pred.json with 
+# the (third-party) U-17_0728_r.xml label file, that contains the HTR; standard output.
 $ align_seg_htr.py U-17_0728_r.lines.pred.json 
+
+# Fit every <prefix>.lines.dilated.json segmentation file with its inherited seg+HTR counterpart
+# <prefix>.xml. 
+$PYTHONPATH/bin/align_seg_htr.py --segfile_paths *.lines.dilated.json --htr_suffix .xml \
+        --segfile_suffix .lines.dilated.json --output_suffix htr.aligned.json --out auto --ignore_no_line_output 1
 ```
 
 Output format is either JSON or PageXML.
 Rules and assumptions:
 
-+ inherited (PageXML) segmentation must be valid (no partial or invalid polygons, f.i.)
-+ polygons are matched by finding pairs whose baseline 
++ inherited (PageXML) segmentation's regions do not have to match the provided
+  regions: each line of the provided regions is compared to all lines of the
+  inherited HTR.
++ in the inherited (HTR) labels, polygons are ignored; the match is made between baselines: 
     - quadratic fits are closest
     - baseline length close (+/- 10%)
 ```
 
 TODO:
 
-+ Remove pairings that duplicate reference lines
++ for the fit, use a window that 10% larger than the domain
 
 """
 
@@ -61,7 +70,7 @@ p = {
         "output_suffix": ('', "If empty, output file's suffix is determined by output format (.json or .xml)"),
         "overwrite_existing": (False, "Do not overwrite existing output file"),
         "verbosity": (2, "Verbosity levels: 0 (quiet), 1 (WARNING), 2 (INFO-default), 3 (DEBUG)"),
-        "iou_tolerance": (.15, "Tolerance for IoU of length of matching baselines."),
+        "iou_tolerance": (.10, "Tolerance for IoU of length of matching baselines."),
         'visual_check': (False, "Plot baseline estimate for visual checking."),
         "keep_all_predictions": (False, "Keep predicted lines with no reference match."),
         "ignore_no_line_output": (False, "Do not generate an output if no line match has been found.")
@@ -103,13 +112,13 @@ def plot_polynoms( set1_l2n: np.ndarray, set2_l2n: np.ndarray, labels=('predicte
     plt.show()
 
 
-def polynoms_from_lines( lines, domain, window ):
+def polynoms_from_lines( lines, window, domain=None ):
     polynoms = []
     for l in lines:
         bl_arr = np.array(l['baseline'])
-        domain = bl_arr[[0,-1],0]
+        domain_local = bl_arr[[0,-1],0]
         deg = 1 if len(bl_arr)<4 else 2
-        polynoms.append( Polynomial.fit( *(bl_arr.T), deg=deg, domain=domain, window=window) )
+        polynoms.append( Polynomial.fit( *(bl_arr.T), deg=deg, domain=(domain if domain is not None else domain_local), window=window) )
     return polynoms
 
 
@@ -151,27 +160,16 @@ if __name__ == "__main__":
             logger.warning(f"Could not parse a valid segmentation dictionary from {reference_file_path}: abort.")
             continue
 
-        # 1. Match regions (obsolete)
-        pred_reg_to_ref_reg = []
-        for r1 in prediction_dict['regions']:
-            for r2 in reference_dict['regions']:
-                box1 = np.array( r1['coords'][0]+r1['coords'][2] )
-                box2 = np.array( r2['coords'][0]+r2['coords'][2] )
-                if iou( box1, box2 ) > .85:
-                    pred_reg_to_ref_reg.append( r2 )
-                    break
-
         # 2. For each region: match lines
-        
         total_matches = 0
 
-        for pred_reg_idx, ref_reg in enumerate(pred_reg_to_ref_reg):
+        for pred_reg_idx, pred_reg in enumerate( prediction_dict['regions'] ):
             logger.debug(f"Processing region {pred_reg_idx}")
-            domain=prediction_dict['regions'][pred_reg_idx]['coords'][0][0], prediction_dict['regions'][pred_reg_idx]['coords'][2][0]
-            window=prediction_dict['regions'][pred_reg_idx]['coords'][0][1], prediction_dict['regions'][pred_reg_idx]['coords'][2][1]
+            domain=pred_reg['coords'][0][0], pred_reg['coords'][2][0]
+            window=pred_reg['coords'][0][1], pred_reg['coords'][2][1]
 
-            # examine all lines in all regions
-            predicted_lines = prediction_dict['regions'][pred_reg_idx]['lines'] 
+            predicted_lines = pred_reg['lines'] 
+            # examine all lines in all reference regions
             #reference_lines = pred_reg_to_ref_reg[pred_reg_idx]['lines']
             reference_lines = [ l for r in reference_dict['regions'] if 'lines' in r for l in r['lines']  ]
 
@@ -182,8 +180,8 @@ if __name__ == "__main__":
                 logger.info("The reference file contains no line.")
                 continue
 
-            predicted_polynomials = polynoms_from_lines( predicted_lines, domain, window )
-            reference_polynomials = polynoms_from_lines( reference_lines, domain, window )
+            predicted_polynomials = polynoms_from_lines( predicted_lines, window)# domain )
+            reference_polynomials = polynoms_from_lines( reference_lines, window)# domain )
 
             matches = []
 
@@ -234,15 +232,17 @@ if __name__ == "__main__":
             # - a reference line has no counterpart in the prediction
             reference_orphans = set( range( len( reference_lines ))) - assigned_reference_lines
             if reference_orphans:
-                logger.debug(f"Reference lines {reference_orphans} have no match!")
+                logger.debug(f"Reference lines {reference_orphans} have no match in predicted region {pred_reg_idx}!")
             
             for m in match_hash.values():
                 total_matches += 1
                 pred_lidx, ref_lidx, length_p , length_r, _, text= m
-                #logger.debug("{} {} {} {} {}".format(pred_lidx, ref_lidx, text[:100], length_p, length_r))
-                predicted_lines[pred_lidx]['text']=ref_reg['lines'][ref_lidx]['text']
+                logger.debug("{} {} {} {} {}".format(pred_lidx, ref_lidx, text[:100], length_p, length_r))
+                #logger.debug(f"predicted_lines[pred_lidx]={predicted_lines[pred_lidx]}")
+                #logger.debug(f"ref_reg[pred_lidx]={predicted_lines[pred_lidx]}")
+                predicted_lines[pred_lidx]['text']=reference_lines[ref_lidx]['text']
             if not args.keep_all_predictions:
-                prediction_dict['regions'][pred_reg_idx]['lines']=[ l for i,l in enumerate(predicted_lines) if i in match_hash.keys() ]
+                pred_reg['lines']=[ l for i,l in enumerate(predicted_lines) if i in match_hash.keys() ]
 
         if not total_matches and args.ignore_no_line_output:
             logger.info(f"No line match: no output for pair ({segfile_path}, {reference_file_path})")
