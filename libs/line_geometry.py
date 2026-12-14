@@ -184,8 +184,8 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
         logger.debug("Done processing label {} - time: {:.5f}".format( lbl, time()-label_start ))
     logger.debug("Total label processing time: {:.5f}".format( time() - time_start ))
 
-    for fl in failed_labels:
-        labels[fl]=-1
+    # flag failed labels for deletion
+    labels[[*failed_labels]]=-1
         
     # sort by centroids (y,x): 
     # - a very naive reading order heuristic, that does not work on multi-component, skewed lines
