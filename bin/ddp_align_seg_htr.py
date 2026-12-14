@@ -254,7 +254,7 @@ if __name__ == "__main__":
 
         cli_args = ' '.join(args_orig[1:])
         abbr_args = re.sub( r'--segfile_paths( +[^\- ][^ ]+)+ +-', f'--segfile_paths {segfile_path} -', cli_args)
-        prediction_dict['metadata']['comment']=f"Created by command: {Path(args_orig[0]).name + abbr_args} (input PageXML: {reference_file_path.name})."
+        prediction_dict['metadata']['comments']=f"Created by command: {Path(args_orig[0]).name + abbr_args} (input PageXML: {reference_file_path.name})."
 
         if output_format == sgf.SegFormat.JSON:
             if not output_file_path:
