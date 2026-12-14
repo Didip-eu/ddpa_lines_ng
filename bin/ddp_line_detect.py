@@ -272,7 +272,7 @@ if __name__ == "__main__":
                         logger.warning("Could not find relevant region in the layout segmentation file {}. Skipping item.".format( layout_file_path ))
                         continue
                     crops_pil, boxes, _ = layout_data 
-                    logger.debug(crops_pil, boxes)
+                    logger.debug(f"{crops_pil}, {boxes}")
 
                     binary_masks = []
                     for crop_idx, crop_whc in enumerate(crops_pil):

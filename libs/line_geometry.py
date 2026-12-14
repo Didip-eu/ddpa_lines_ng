@@ -103,10 +103,10 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
         return None
     logger.debug("Found {} connected components on 1HW binary map ({}).".format( len(labels), labels))
 
-    polygon_coords = []
-    skeleton_coords = [] # a list of ndarrays
-    line_heights = [] # a list of integers
-    centroids = []
+    polygon_coords = [None] * len(labels)
+    skeleton_coords = [None] * len(labels) # a list of ndarrays
+    line_heights = [-1] * len(labels) # a list of integers
+    centroids = [None] * len(labels) 
 
     def fix_ends( skl_yx: np.array, line_height: int, box_width: tuple[int,int]):
         """
@@ -127,7 +127,7 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
         skl_yx_reduced[[0,-1]]=[[skl_yx[end_segment_length-1,0], x_leftmost],[ skl_yx[-(end_segment_length-1), 0], x_rightmost]]
         if skl_yx_reduced[0,1]>0:
             #skl_yx_reduced = np.concat( [ [[skl_yx_reduced[0,0], 0]], skl_yx_reduced ])
-            skl_yx_reduced[0,1] =  0
+            skl_yx_reduced[0,1] = 0
         if skl_yx_reduced[-1,1]<box_width-1:
             #skl_yx_reduced = np.concat( [ skl_yx_reduced, [[skl_yx_reduced[-1,0], box_width-1]]] )
             skl_yx_reduced[-1,1] = box_width-1
@@ -136,17 +136,18 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
     labeled_msk_regular_hw = labeled_msk_hw if raw_polygons else np.zeros(labeled_msk_hw.shape, dtype=labeled_msk_hw.dtype)
 
     time_start = time()
-    for lbl in labels:
+    failed_labels = []
+    for lbl_idx, lbl in enumerate( labels ):
         label_start = time()
         boundaries_nyx = ski.measure.find_contours( labeled_msk_hw == lbl )[0].astype('int')
         # simplifying polygon
         approximate_coords = ski.measure.approximate_polygon( boundaries_nyx, tolerance=contour_tolerance )
-        polygon_coords.append( approximate_coords if len(approximate_coords) > 10 else boundaries_nyx )
+        polygon_coords[lbl_idx] = approximate_coords if len(approximate_coords) > 10 else boundaries_nyx 
 
         # 1. Create box with simplified polygon
-        min_y, min_x = np.min( polygon_coords[-1], axis=0)
-        max_y, max_x = np.max( polygon_coords[-1], axis=0)
-        coords = (polygon_coords[-1] - np.array([min_y, min_x]))
+        min_y, min_x = np.min( polygon_coords[lbl_idx], axis=0)
+        max_y, max_x = np.max( polygon_coords[lbl_idx], axis=0)
+        coords = (polygon_coords[lbl_idx] - np.array([min_y, min_x]))
         # PIL polygon fill is faster than skimage (by an order of magnitude)
         #polygon_box_ski = ski.draw.polygon2mask((max_y-min_y+1, max_x-min_x+1), coords )
         polygon_box=polygon_to_mask_pil( (max_y-min_y+1, max_x-min_x+1), coords )
@@ -163,24 +164,28 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
             # Doesn't work!
             #_, this_skeleton_yx = prune_skeleton( ski.morphology.medial_axis( polygon_box ))
             # 3. Avg line height = area of polygon / length of skeleton
-            line_heights.append( (np.sum(polygon_box) // len( this_skeleton_yx)).item() )
-            this_skeleton_yx = fix_ends( this_skeleton_yx, line_heights[-1], polygon_box.shape[1] )
-            centroids.append( this_skeleton_yx[int(len(this_skeleton_yx)/2)] + np.array( [min_y, min_x] ))
+            line_heights[lbl_idx] = (np.sum(polygon_box) // len( this_skeleton_yx)).item() 
+            this_skeleton_yx = fix_ends( this_skeleton_yx, line_heights[lbl_idx], polygon_box.shape[1] )
+            centroids[lbl_idx] = this_skeleton_yx[int(len(this_skeleton_yx)/2)] + np.array( [min_y, min_x] )
             approximate_pagewide_skl_yx = ski.measure.approximate_polygon(this_skeleton_yx, tolerance=contour_tolerance) + np.array( [min_y, min_x] )
-            skeleton_coords.append( approximate_pagewide_skl_yx )
+            skeleton_coords[lbl_idx] = approximate_pagewide_skl_yx 
 
             if not raw_polygons:
-                polyg = polygon_utils.strip_from_centerline( skeleton_coords[-1][:,::-1], line_heights[-1]*height_factor )[:,::-1]
+                polyg = polygon_utils.strip_from_centerline( skeleton_coords[lbl_idx][:,::-1], line_heights[lbl_idx]*height_factor )[:,::-1]
                 polyg = np.clip( polyg, [0,0], [d-1 for d in labeled_msk_hw.shape] )
-                polygon_coords[-1] = polyg
-                polyg_rr, polyg_cc = ski.draw.polygon( *(polygon_coords[-1]).transpose())
+                polygon_coords[lbl_idx] = polyg
+                polyg_rr, polyg_cc = ski.draw.polygon( *(polygon_coords[lbl_idx]).transpose())
                 labeled_msk_regular_hw[ polyg_rr, polyg_cc ]=lbl
         #except (ValueError, IndexError) as e:
         except Exception as e:
             logger.debug(":))) Failed to retrieve geometry from label mask #{}: {}".format(lbl, e))
-            return None
+            failed_labels.append( lbl_idx )
+            continue
         logger.debug("Done processing label {} - time: {:.5f}".format( lbl, time()-label_start ))
     logger.debug("Total label processing time: {:.5f}".format( time() - time_start ))
+
+    for fl in failed_labels:
+        labels[fl]=-1
         
     # sort by centroids (y,x): 
     # - a very naive reading order heuristic, that does not work on multi-component, skewed lines
@@ -189,8 +194,8 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
     #               feuilles
     #          Les 
     # - order that differs from labels may hint at messy reading order
-    
-    line_features = sorted( zip(labels, line_heights, skeleton_coords, polygon_coords, centroids), key=lambda t: t[4].tolist() )
+    line_features_valid = [ lf for lf in zip(labels, line_heights, skeleton_coords, polygon_coords, centroids) if lf[0] >= 0 ]
+    line_features = sorted( line_features_valid, key=lambda t: t[4].tolist() )
 
     # meant to filter out linear artefacts on the page (edges, non-textual lines...)
     label_features_unfiltered = [ {
