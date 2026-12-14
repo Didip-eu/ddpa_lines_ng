@@ -87,7 +87,7 @@ p = {
     'alpha': (0.4, "Transparency level of polygon overlay."),
     'limit': (0, "How many files to display."),
     'random': (0, "If non-null, randomly pick <random> paths out of the <img_paths> list."),
-    'segfile_suffix': ('', "If a line segmentation suffix is provided (ex. 'lines.pred.json'), predicted lines are read from <img_path>.<suffix>."),
+    'segfile_suffix': ('', "If a line segmentation suffix is provided (ex. '.lines.pred.json'), predicted lines are read from <img_path>.<suffix>."),
     'img_suffix': (".img.jpg", "Image file suffix."),
     'segfile': ('', "If a line segmentation file is provided, predicted lines are read from this file."),
     'segfile_dir': ('', "If provided, construct segmentation file path from image path by replacing parent folder with this value"),
