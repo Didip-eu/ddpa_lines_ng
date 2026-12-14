@@ -68,6 +68,7 @@ p = {
         "out": FargvChoice(['','auto'], description="Set to 'auto' for output to filename <input stem>.<output_suffix>; leave empty for standard output."),
         "output_format": FargvChoice(['json','page'], description="Output format: JSON or PageXML"),
         "output_suffix": ('', "If empty, output file's suffix is determined by output format (.json or .xml)"),
+        "output_dir": ('',"Directory in which the resulting files are to be written."),
         "overwrite_existing": (False, "Do not overwrite existing output file"),
         "verbosity": (2, "Verbosity levels: 0 (quiet), 1 (WARNING), 2 (INFO-default), 3 (DEBUG)"),
         "iou_tolerance": (.10, "Tolerance for IoU of length of matching baselines."),
@@ -137,7 +138,10 @@ if __name__ == "__main__":
         elif args.output_format == 'json':
             output_format = sgf.SegFormat.JSON
         output_suffix = args.output_suffix if args.output_suffix else format_to_suffix[ output_format ]
-        output_file_path = Path( str(segfile_path).replace( args.segfile_suffix, args.output_suffix )) if args.out else None
+        
+        output_file_path = Path(args.output_dir).joinpath( segfile_path.name ) if args.output_dir else segfile_path.name
+        output_file_path = Path( str(output_file_path).replace( args.segfile_suffix, args.output_suffix )) if args.out else None
+
         logger.info( "{} → {}".format(segfile_path, output_file_path if output_file_path else 'stdout'))
 
         if output_file_path and not args.overwrite_existing and output_file_path.exists():
