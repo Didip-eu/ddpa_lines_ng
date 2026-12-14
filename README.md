@@ -29,10 +29,10 @@ Remarks:
 + `ddp_lineseg_viewer.py` - reading an existing segmentation file:
 
   ```sh
-  # default img suffix, non-default segmentation (Page)
+  # default img suffix, with provided Page segmentation 
   PYTHONPATH=. python3 ./bin/ddp_lineseg_viewer.py --img_paths data/examples/0042453de0344b72519e093c7b20d593.img.jpg --segfile_suffix .xml
-  # non-default img suffix, default segmentation suffix (JSON=.lines.pred.json)
-  PYTHONPATH=. python3 ./bin/ddp_lineseg_viewer.py --img_paths data/examples/0042453de0344b72519e093c7b20d593.jpg --img_suffix .jpg 
+  # non-default img suffix, with provided JSON segmentation 
+  PYTHONPATH=. python3 ./bin/ddp_lineseg_viewer.py --img_paths data/examples/0042453de0344b72519e093c7b20d593.jpg --img_suffix .jpg --segfile_suffix .lines.pred.json
   ```
 
   ![](data/examples/0042453de0344b72519e093c7b20d593.png)
