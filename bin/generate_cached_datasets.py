@@ -43,7 +43,7 @@ p = {
         'dummy': False,
         'img_suffix': '.img.jpg',
         'lbl_suffix': '.lines.gt.json',
-        'device': FargvChoice(default=['cpu', 'cuda', 'cuda:0', 'cuda:1', 'cuda:2', 'cuda:3'], description="Computing device"),
+        'device': FargvChoice(['cpu', 'cuda', 'cuda:0', 'cuda:1', 'cuda:2', 'cuda:3'], description="Computing device"),
         'visual_check': (False, "Dry-run: no serialization + visual check of transformed samples."),
         'aug_style': (0, "Augmentation style"),
 }
