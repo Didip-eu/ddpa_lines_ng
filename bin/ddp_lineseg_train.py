@@ -73,7 +73,7 @@ p = {
     'reset_epochs': False,
     'resume_dir': '.',
     'resume_file': 'last.mlmodel',
-    'dry_run': FargvInt(0, "1: Load dataset and model, but do not actually train; 2: same, but also display the validation samples."],
+    'dry_run': FargvInt(0, description="1: Load dataset and model, but do not actually train; 2: same, but also display the validation samples."),
     'tensorboard': True,
     'tormentor': True,
     'device': FargvChoice(["cpu","cuda", "gpu", "cuda:0", "cuda:1", "cuda:2", "cuda:3"], description="Computing device"),
