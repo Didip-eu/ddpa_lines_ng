@@ -59,6 +59,7 @@ def polygon_map_from_page_xml_file( page_xml: str ) -> Tensor:
     segmentation_dict = sgf.segmentation_dict_from_page_xml( page_xml )
     return polygon_map_from_segmentation_dict( segmentation_dict)
 
+
 def polygon_map_from_segmentation_dict( segmentation_dict: dict ) -> Tensor:
     """Store line polygons into a tensor, as pixel maps.
 
@@ -182,6 +183,7 @@ def didip_json_to_label_mask( segmentation_json: str, channels=3, largest_dimens
         else:
             return np.array( img_array )
 
+
 def didip_json_to_docufcn_label_json( segmentation_json: Union[Path,dict], output_file_path='', overwrite_existing=False)->dict:
     """ Convert a DiDip JSON segmentation file into a Doc-UFCN label file.
     Note: assumes a single-region file; only for evaluation use in segmentation pipeline.
@@ -222,6 +224,7 @@ def didip_json_to_docufcn_label_json( segmentation_json: Union[Path,dict], outpu
         with open( output_file_path, 'w') as output_file:
             output_file.write( json.dumps( new_segdict, indent=2 ))
     return new_segdict
+
 
 def docufcn_label_to_didip_json( segmentation_json: Path, segfile_suffix='.json', img_suffix='.img.jpg', output_file_path='', overwrite_existing=True)->dict:
     """ Convert a Doc-UFCN label file into a DiDip JSON segmentation file.
@@ -376,6 +379,7 @@ def line_images_from_img_page_xml_files(img: str, page_xml: str, as_dictionary=F
         segmentation_dict['lines']=list(zip( *(zip(*line_pairs)), sgf.line_dicts_from_segmentation_dict( segmentation_dict)))
 
         return segmentation_dict
+
 
 def line_images_from_img_alto_files(img: str, alto_xml: str, as_dictionary=False ) -> list[tuple[np.ndarray, np.ndarray]]:
     """From an image file path and a segmentation ALTO file describing polygons, return
@@ -570,6 +574,7 @@ def expand_flat_tensor_to_n_channels( t_hw: Tensor, n: int ) -> np.ndarray:
     t_hwc = t_hw.reshape( t_hw.shape+(1,)).expand(-1,-1,n)
     return t_hwc.numpy()
 
+
 def crops_from_segdict( img: Image.Image, segdict: dict, force_rgb=False, ignore_empty_regions=False ):
     """From a segmentation dictionary, return the text regions and their
     corresponding image crops (nested regions are ignored).
@@ -591,7 +596,6 @@ def crops_from_segdict( img: Image.Image, segdict: dict, force_rgb=False, ignore
     if force_rgb and img.mode != 'RGB':
         img = img.convert('RGB')
     return tuple( zip( *[ ( img.crop( tuple(r['coords'][0]+r['coords'][2])), r['coords'][0]+r['coords'][2], None) for r in segdict['regions'] if (not ignore_empty_regions or ('lines' in r and len(r['lines']))) ]) )
-
 
 
 def layout_regseg_to_crops( img: Image.Image, regseg: dict, region_labels: list[str], force_rgb=False ) -> tuple[list[Image.Image], list[str]]:
@@ -644,7 +648,6 @@ def layout_regseg_check_class(regseg: dict, region_labels: list[str] ) -> list[b
     return output
 
 
-
 def tile_img( img_wh: tuple[int,int], size, constraint=20, channel_dim=2 )->list[list]:
     """ Slice an image into patches: return list of patch coordinates.
 
@@ -692,6 +695,7 @@ def get_binary_mask( img_whc: Image.Image, thresholding_alg: Callable=ski.filter
     img_bin_hw = torch.tensor( (img_hwc < threshold)[:,:,0], dtype=torch.bool )
 
     return img_bin_hw
+
 
 def promote_regions_from_segdict( segdict: dict, image_folder_path: Path, validate=False):
     """
