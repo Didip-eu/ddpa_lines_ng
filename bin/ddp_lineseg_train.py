@@ -65,7 +65,7 @@ p = {
     'param_file': ( 'parameters.json', 'If this file is created _after_ the training has started, it is read at the start of the next epoch (and then deleted), thus allowing to update hyperparameters on-the-fly.'),
     'tensorboard_sample_size': 2,
     'mode': FargvChoice(['train','validate']),
-    'weight_file': None,
+    'weight_file': '',
     'scheduler': True,
     'scheduler_patience': 10,
     'scheduler_cooldown': 5,
@@ -107,7 +107,7 @@ if __name__ == '__main__':
 
     model = SegModel( args.backbone )
     # loading weights only
-    if args.weight_file is not None and Path(args.weight_file).exists():
+    if args.weight_file and Path(args.weight_file).exists():
         logger.info('Loading weights from {}'.format( args.weight_file))
         model.net.load_state_dict( torch.load(args.weight_file, weights_only=True))
     # resuming from dictionary
