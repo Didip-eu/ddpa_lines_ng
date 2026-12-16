@@ -27,6 +27,7 @@ import traceback
 from PIL import Image, ImageDraw
 import skimage as ski
 import numpy as np
+from scipy import ndimage
 import torch
 import torchvision
 import shapely
@@ -53,17 +54,13 @@ def post_process( preds: dict, box_threshold=.75, mask_threshold=.6, orig_size=(
     Returns:
          np.ndarray: binary mask (1,H,W)
     """
-    # select masks with best box scores
-    best_masks = [ m.detach().numpy() for m in preds['masks'][preds['scores']>=box_threshold].cpu()]
-    if len(best_masks) < preds['masks'].shape[0]:
-        logger.debug("Selecting masks {} out of {}".format( np.argwhere( preds['scores'].cpu()>=box_threshold ).tolist(), len(preds['scores'])))
-        #pass
-    if not best_masks:
+    best_masks = preds['masks'][preds['scores']>=box_threshold]
+    if best_masks.shape[0] < preds['masks'].shape[0]:
+        logger.debug("Selecting {} masks out of {}".format( best_masks.shape[0], preds['masks'].shape[0]))
+    if best_masks.shape[0] == 0:
         return None
-    # threshold masks
-    masks = [ m * (m >= mask_threshold) for m in best_masks ]
-    # merge masks 
-    page_wide_mask_1hw = np.sum( masks, axis=0 ).astype('bool')
+    # merged on the masks' device: a pixel is set when a mask passes the threshold there with a positive value
+    page_wide_mask_1hw = ((best_masks >= mask_threshold) & (best_masks > 0)).any( dim=0 ).cpu().numpy()
     # optional: scale up masks to the original size of the image
     if orig_size:
         page_wide_mask_1hw = ski.transform.resize( page_wide_mask_1hw, (1, orig_size[1], orig_size[0]))
@@ -93,9 +90,9 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
     # label components
     labeled_msk_hw = ski.measure.label( page_wide_mask_1hw[0], connectivity=2 )
     # remove components that do not pass threshold
-    for lbl in range(1, np.max(labeled_msk_hw) + 1):
-        if np.sum( labeled_msk_hw == lbl ) < polygon_area_threshold:
-            labeled_msk_hw *= ~(labeled_msk_hw==lbl)
+    component_areas = np.bincount( labeled_msk_hw.ravel() )
+    small_labels = np.flatnonzero( component_areas < polygon_area_threshold )
+    labeled_msk_hw[ np.isin( labeled_msk_hw, small_labels[ small_labels > 0 ] ) ] = 0
     labels = np.unique( labeled_msk_hw[ labeled_msk_hw > 0 ] )
     if len(labels) == 0:
         #raise Exception("Could not retrieve labels from 1HW binary map".format(__file__))
@@ -136,10 +133,17 @@ def get_morphology( page_wide_mask_1hw: np.ndarray, polygon_area_threshold=100, 
     labeled_msk_regular_hw = labeled_msk_hw if raw_polygons else np.zeros(labeled_msk_hw.shape, dtype=labeled_msk_hw.dtype)
 
     time_start = time()
+    # bounding slices of the components, widened by one pixel within the image: the contour is found on
+    # that window and shifted back, which gives the same coordinates as on the whole page
+    component_slices = ndimage.find_objects( labeled_msk_hw )
+    height, width = labeled_msk_hw.shape
     failed_labels = []
     for lbl_idx, lbl in enumerate( labels ):
         label_start = time()
-        boundaries_nyx = ski.measure.find_contours( labeled_msk_hw == lbl )[0].astype('int')
+        rows, cols = component_slices[lbl - 1]
+        top, left = max(rows.start - 1, 0), max(cols.start - 1, 0)
+        window = labeled_msk_hw[ top:min(rows.stop + 1, height), left:min(cols.stop + 1, width) ] == lbl
+        boundaries_nyx = (ski.measure.find_contours( window )[0] + np.array([top, left])).astype('int')
         # simplifying polygon
         approximate_coords = ski.measure.approximate_polygon( boundaries_nyx, tolerance=contour_tolerance )
         polygon_coords[lbl_idx] = approximate_coords if len(approximate_coords) > 10 else boundaries_nyx 
