@@ -31,6 +31,7 @@ from torch.optim.lr_scheduler import ReduceLROnPlateau
 import fargv
 fargv.util.verbosity=1 # for --help to display option descriptions
 from fargv import FargvChoice, FargvInt, FargvFloat, FargvPositional, FargvTuple
+import kornia.utils  # tormentor calls kornia.utils, which 'import kornia' does not load in kornia 0.8.3
 import tormentor
 
 

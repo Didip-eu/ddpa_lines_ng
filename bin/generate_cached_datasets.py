@@ -13,6 +13,7 @@ PYTHONPATH=. ./bin/ddp_generate_cached_datasets.py --img_paths dataset/*.img.jpg
 
 """
 
+import kornia.utils  # tormentor calls kornia.utils, which 'import kornia' does not load in kornia 0.8.3
 import tormentor
 import math
 from pathlib import Path
